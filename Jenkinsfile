@@ -1,25 +1,23 @@
-
 pipeline {
     agent any
 
-<<<<<<< HEAD
     parameters {
         choice(
             name: 'APP_ENV',
             choices: ['development', 'staging', 'production'],
-            description: 'Select application environment'
+            description: 'Select deployment environment'
         )
 
         string(
             name: 'VERSION',
             defaultValue: '1.0.0',
-            description: 'Enter application version'
+            description: 'Application version'
         )
 
         booleanParam(
             name: 'RUN_TESTS',
             defaultValue: true,
-            description: 'Enable or disable automated tests'
+            description: 'Run automated tests'
         )
 
         choice(
@@ -28,28 +26,6 @@ pipeline {
             description: 'Select deployment region'
         )
     }
-=======
-parameters {
-    choice(
-        name: 'APP_ENV',
-        choices: ['development', 'staging', 'production'],
-        description: 'Select application environment'
-    )
-
-    string(
-        name: 'VERSION',
-        defaultValue: '1.0.0',
-        description: 'Application build version'
-    )
-
-    booleanParam(
-        name: 'RUN_TESTS',
-        defaultValue: true,
-        description: 'Enable or disable automated testing'
-    )
-}
-
->>>>>>> 1c8ca45cdc99e4db9599f055a990dc3a0a871926
 
     environment {
         PYTHON = 'C:/Users/Thilipkumar/AppData/Local/Python/pythoncore-3.15-64/python.exe'
@@ -57,18 +33,10 @@ parameters {
 
     options {
         timestamps()
-
-        buildDiscarder(
-            logRotator(
-                numToKeepStr: '20',
-                artifactNumToKeepStr: '10'
-            )
-        )
-<<<<<<< HEAD
-
-=======
-        timestamps()
->>>>>>> 1c8ca45cdc99e4db9599f055a990dc3a0a871926
+        buildDiscarder(logRotator(
+            numToKeepStr: '20',
+            artifactNumToKeepStr: '10'
+        ))
         skipDefaultCheckout(true)
     }
 
@@ -77,55 +45,27 @@ parameters {
         stage('Checkout') {
             steps {
                 checkout scm
-<<<<<<< HEAD
-
-                echo 'GitHub source code downloaded successfully'
-            }
-        
-        stage('Validate Python') {
-            steps {
-                bat '''
-                "%PYTHON%" --version
-                '''
-=======
-                echo 'GitHub source code checkout completed'
+                echo 'Source code checked out successfully'
             }
         }
 
         stage('Validate Python') {
             steps {
                 bat '"%PYTHON%" --version'
->>>>>>> 1c8ca45cdc99e4db9599f055a990dc3a0a871926
             }
         }
 
         stage('Install Dependencies') {
-
-stage('Build Configuration') {
-    steps {
-        echo "Application Environment: ${params.APP_ENV}"
-        echo "Application Version: ${params.VERSION}"
-        echo "Run Tests: ${params.RUN_TESTS}"
-    }
-}
-
             steps {
-<<<<<<< HEAD
-                bat '''
-                "%PYTHON%" -m pip install -r requirements.txt
-                '''
-=======
                 bat '"%PYTHON%" -m pip install -r requirements.txt'
->>>>>>> 1c8ca45cdc99e4db9599f055a990dc3a0a871926
             }
         }
 
         stage('Application Validation') {
             steps {
                 bat '''
-                "%PYTHON%" -c "from app import create_app; app=create_app(); response=app.test_client().get('/health'); assert response.status_code == 200; print('Application health check passed')"
+                    "%PYTHON%" -c "from app import create_app; app=create_app(); response=app.test_client().get('/health'); assert response.status_code == 200; print('Application health check passed')"
                 '''
-<<<<<<< HEAD
             }
         }
 
@@ -133,104 +73,57 @@ stage('Build Configuration') {
             steps {
                 echo "Environment: ${params.APP_ENV}"
                 echo "Version: ${params.VERSION}"
-                echo "Run Tests: ${params.RUN_TESTS}"
                 echo "Region: ${params.DEPLOY_REGION}"
-=======
->>>>>>> 1c8ca45cdc99e4db9599f055a990dc3a0a871926
+                echo "Run Tests: ${params.RUN_TESTS}"
             }
         }
 
-        stage('Matrix Testing') {
-<<<<<<< HEAD
-
+        stage('Run Automated Tests') {
             when {
                 expression {
-                    params.RUN_TESTS == true
+                    return params.RUN_TESTS
                 }
             }
+            steps {
+                bat '''
+                    if not exist reports mkdir reports
+                    "%PYTHON%" -m pytest -v tests --junitxml=reports/test-results.xml
+                '''
+            }
+        }
 
-=======
-            when {
-    expression {
-        params.RUN_TESTS == true
-    }
-}         
->>>>>>> 1c8ca45cdc99e4db9599f055a990dc3a0a871926
-            matrix {
-                axes {
-                    axis {
-                        name 'TEST_SUITE'
-                        values 'inventory', 'validation'
-                    }
-                }
-
-                stages {
-<<<<<<< HEAD
-
-                    stage('Execute Pytest') {
-                        steps {
-                            bat '''
-                            if not exist reports mkdir reports
-
-=======
-                    stage('Run Automated Tests') {
-                        steps {
-                            bat '''
-                            if not exist reports mkdir reports
->>>>>>> 1c8ca45cdc99e4db9599f055a990dc3a0a871926
-                            "%PYTHON%" -m pytest -v tests/test_%TEST_SUITE%.py --junitxml=reports/%TEST_SUITE%-results.xml
-                            '''
-                        }
-
-                        post {
-                            always {
-<<<<<<< HEAD
-                                junit(
-                                    testResults: 'reports/*-results.xml',
-                                    allowEmptyResults: true
-                                )
-
-                                archiveArtifacts(
-                                    artifacts: 'reports/*-results.xml',
-                                    allowEmptyArchive: true
-=======
-                                junit testResults: 'reports/*-results.xml',
-                                      allowEmptyResults: false
-
-                                archiveArtifacts(
-                                    artifacts: 'reports/*-results.xml',
-                                    allowEmptyArchive: false
->>>>>>> 1c8ca45cdc99e4db9599f055a990dc3a0a871926
-                                )
-                            }
-                        }
-                    }
-                }
+        stage('Deployment Configuration') {
+            steps {
+                echo "Preparing deployment configuration..."
+                echo "Environment: ${params.APP_ENV}"
+                echo "Application Version: ${params.VERSION}"
+                echo "Target Region: ${params.DEPLOY_REGION}"
+                echo "Deployment configuration prepared successfully."
             }
         }
     }
 
     post {
-<<<<<<< HEAD
+        always {
+            junit(
+                testResults: 'reports/test-results.xml',
+                allowEmptyResults: true
+            )
 
-=======
->>>>>>> 1c8ca45cdc99e4db9599f055a990dc3a0a871926
+            archiveArtifacts(
+                artifacts: 'reports/test-results.xml',
+                allowEmptyArchive: true
+            )
+
+            echo 'Pipeline execution completed.'
+        }
+
         success {
-            echo '======================================'
-            echo 'INVENTORY CI PIPELINE SUCCESSFUL'
-            echo '======================================'
+            echo 'SUCCESS: Inventory Management CI Pipeline completed!'
         }
 
         failure {
-            echo 'INVENTORY CI PIPELINE FAILED'
-        }
-
-        always {
-            echo 'Jenkins Pipeline Execution Completed'
-        }
-
-        always {
-            echo 'Jenkins pipeline execution completed.'
+            echo 'FAILURE: Please check the Jenkins console output.'
         }
     }
 }
