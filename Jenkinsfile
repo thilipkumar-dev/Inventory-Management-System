@@ -1,5 +1,10 @@
+
 pipeline {
     agent any
+
+    environment {
+        PYTHON = 'C:/Users/Thilipkumar/AppData/Local/Python/pythoncore-3.15-64/python.exe'
+    }
 
     options {
         buildDiscarder(
@@ -9,6 +14,7 @@ pipeline {
             )
         )
         timestamps()
+        skipDefaultCheckout(true)
     }
 
     stages {
@@ -16,19 +22,27 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
-                echo 'Source code downloaded from GitHub'
+                echo 'GitHub source code checkout completed'
+            }
+        }
+
+        stage('Validate Python') {
+            steps {
+                bat '"%PYTHON%" --version'
             }
         }
 
         stage('Install Dependencies') {
             steps {
-                bat 'python -m pip install -r requirements.txt'
+                bat '"%PYTHON%" -m pip install -r requirements.txt'
             }
         }
 
-        stage('Prepare Reports') {
+        stage('Application Validation') {
             steps {
-                bat 'if not exist reports mkdir reports'
+                bat '''
+                "%PYTHON%" -c "from app import create_app; app=create_app(); response=app.test_client().get('/health'); assert response.status_code == 200; print('Application health check passed')"
+                '''
             }
         }
 
@@ -42,34 +56,42 @@ pipeline {
                 }
 
                 stages {
-                    stage('Execute Pytest') {
+                    stage('Run Automated Tests') {
                         steps {
-                            bat "python -m pytest tests/test_${TEST_SUITE}.py -v --junitxml=reports/${TEST_SUITE}-results.xml"
+                            bat '''
+                            if not exist reports mkdir reports
+                            "%PYTHON%" -m pytest -v tests/test_%TEST_SUITE%.py --junitxml=reports/%TEST_SUITE%-results.xml
+                            '''
+                        }
+
+                        post {
+                            always {
+                                junit testResults: 'reports/*-results.xml',
+                                      allowEmptyResults: false
+
+                                archiveArtifacts(
+                                    artifacts: 'reports/*-results.xml',
+                                    allowEmptyArchive: false
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-
     }
 
     post {
-        always {
-            junit allowEmptyResults: true,
-                  testResults: 'reports/*-results.xml'
-
-            archiveArtifacts(
-                artifacts: 'reports/*-results.xml',
-                allowEmptyArchive: true
-            )
-        }
-
         success {
             echo 'Inventory Management CI Pipeline Successful!'
         }
 
         failure {
             echo 'Inventory Management CI Pipeline Failed!'
+        }
+
+        always {
+            echo 'Jenkins pipeline execution completed.'
         }
     }
 }
