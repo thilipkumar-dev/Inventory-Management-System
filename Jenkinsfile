@@ -2,6 +2,27 @@
 pipeline {
     agent any
 
+parameters {
+    choice(
+        name: 'APP_ENV',
+        choices: ['development', 'staging', 'production'],
+        description: 'Select application environment'
+    )
+
+    string(
+        name: 'VERSION',
+        defaultValue: '1.0.0',
+        description: 'Application build version'
+    )
+
+    booleanParam(
+        name: 'RUN_TESTS',
+        defaultValue: true,
+        description: 'Enable or disable automated testing'
+    )
+}
+
+
     environment {
         PYTHON = 'C:/Users/Thilipkumar/AppData/Local/Python/pythoncore-3.15-64/python.exe'
     }
@@ -33,6 +54,15 @@ pipeline {
         }
 
         stage('Install Dependencies') {
+
+stage('Build Configuration') {
+    steps {
+        echo "Application Environment: ${params.APP_ENV}"
+        echo "Application Version: ${params.VERSION}"
+        echo "Run Tests: ${params.RUN_TESTS}"
+    }
+}
+
             steps {
                 bat '"%PYTHON%" -m pip install -r requirements.txt'
             }
@@ -47,6 +77,11 @@ pipeline {
         }
 
         stage('Matrix Testing') {
+            when {
+    expression {
+        params.RUN_TESTS == true
+    }
+}         
             matrix {
                 axes {
                     axis {
